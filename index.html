@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Vote guide</title>
+<style>
+:root{--bg:#f7f6f2;--fg:#1f2428;--mut:#545b61;--card:#fff;--line:#c9ccd0;--acc:#2b5c7a;--accfg:#fff;--yes:#2b5c7a;--no:#8a5a1f;--bar:#e3e5e8;--focus:#b35a00}
+@media (prefers-color-scheme:dark){:root{--bg:#16191c;--fg:#e8eaec;--mut:#a4abb1;--card:#20252a;--line:#3d444b;--acc:#7fb2d1;--accfg:#101417;--yes:#7fb2d1;--no:#d9a860;--bar:#323940;--focus:#ffb454}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:40rem;margin:0 auto;padding:1rem}
+h1{font-size:1.4rem;margin:.5rem 0}
+h2{font-size:1.2rem;margin:1rem 0 .5rem}
+h3{font-size:1.05rem;margin:1rem 0 .4rem}
+p,li{overflow-wrap:anywhere}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:1rem;margin:.75rem 0}
+.mut{color:var(--mut);font-size:.95rem}
+progress{width:100%;height:.6rem;accent-color:var(--acc)}
+button,summary{font:inherit}
+button{min-height:44px;padding:.5rem 1rem;border-radius:8px;border:1px solid var(--acc);background:var(--card);color:var(--fg);cursor:pointer}
+button.primary{background:var(--acc);color:var(--accfg)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}
+.opt{display:flex;align-items:center;gap:.6rem;min-height:44px;padding:.4rem .7rem;margin:.35rem 0;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer}
+.opt input{width:1.3rem;height:1.3rem;flex:none;accent-color:var(--acc)}
+.opt:has(input:checked){border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.opt:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h2:focus{outline:none}
+.opt.dk{border-style:dashed;background:var(--bar)}
+.sep{border:0;border-top:1px solid var(--line);margin:.75rem 0}
+.note{font-size:.85rem;color:var(--mut)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0;font-weight:600}
+.side{border-left:4px solid var(--line);padding:.1rem .75rem;margin:.6rem 0}
+.bars{list-style:none;margin:0;padding:0}
+.bars li{margin:.6rem 0}
+.bl{display:flex;justify-content:space-between;gap:.5rem}
+.track{background:var(--bar);height:.9rem;border-radius:5px;overflow:hidden}
+.fill{height:100%;background:var(--acc)}
+.fill.tied{background:var(--mut)}
+details{border-top:1px solid var(--line);padding:.25rem 0}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.verdict{font-size:1.35rem;font-weight:700;margin:.3rem 0}
+.tag{font-size:.85rem;color:var(--mut)}
+footer{margin:1.5rem 0;color:var(--mut);font-size:.9rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Vote guide</h1>
+<noscript><p>This page needs JavaScript to run.</p></noscript>
+<div id="app"></div>
+<footer>A private aid for one family. Not a forecast; the scores are judgments.</footer>
+</main>
+<script>
+"use strict";
+/* ---------------------------------------------------------------
+   SCORES: edit here only. Scale 1-5, 5 = best outcome on that
+   criterion under that vote. Starting rule: a criterion gets 4 for
+   the favoured vote and 3 for the other only where the two advocates
+   scored it in the same direction, or one scored it and the other
+   conceded it. Anything else starts level at 3 and 3.
+   --------------------------------------------------------------- */
+var SCORES = {
+  cost:      {name:"Expected total cost", yes:3, no:3,
+              def:"The total the association would pay from its own cash over 20 years for upkeep, permit and legal costs and claims, not counting the capital cost of a permanent fix (the last criterion)."},
+  bill:      {name:"Chance of an unpayable bill", yes:4, no:3,
+              def:"The likelihood that claims in the 20 years, not counting the capital cost of a permanent fix, exceed what the association could pay from one year of dues."},
+  promise:   {name:"Size of the promise signed", yes:3, no:4,
+              def:"Whether the association takes on a written promise with no stated upper limit."},
+  change:    {name:"Ability to change course", yes:3, no:4,
+              def:"How easily the association could leave or renegotiate its position after the vote if circumstances change."},
+  water:     {name:"Protection of the exposed cabins from water", yes:4, no:3,
+              def:"How well the cabins exposed to the creek are protected from creek flooding and from high groundwater."},
+  access:    {name:"Access to the cabins exposed to the creek", yes:4, no:3,
+              def:"How reliably vehicles can cross the creek to reach the cabins exposed to the creek."},
+  shore:     {name:"Condition of the creek, lake and shoreline", yes:3, no:3,
+              def:"The physical state of the creek, the lake shore, the boat launch and the fish habitat that the project or the ditch affects."},
+  regulator: {name:"Standing of the channel with the regulators", yes:3, no:3,
+              def:"Whether the channel rests on an approval that can be expected to last, or on one that is renewed year by year."},
+  fix:       {name:"Who pays for a lasting fix", yes:4, no:3,
+              def:"Whether a permanent solution is paid for by the federal agency now or would fall to the association later, if one is ever needed."}
+};
+var CRITERIA = ["cost","bill","promise","change","water","access","shore","regulator","fix"];
+var TOO_CLOSE = 0.05;   /* gap divided by the larger total */
+var BASE = 4;           /* must be >= the most pairings any criterion appears in */
+
+/* Twelve pairings. Answer v in {-2,-1,0,1,2}: +2 strongly a, +1 a, 0 equal, -1 b, -2 strongly b. */
+var PAIRINGS = [
+  {a:"bill",      b:"promise"},
+  {a:"water",     b:"change"},
+  {a:"access",    b:"promise"},
+  {a:"fix",       b:"change"},
+  {a:"cost",      b:"bill"},
+  {a:"shore",     b:"water"},
+  {a:"regulator", b:"access"},
+  {a:"cost",      b:"promise"},
+  {a:"shore",     b:"change"},
+  {a:"regulator", b:"fix"},
+  {a:"shore",     b:"regulator"},
+  {a:"water",     b:"fix"}
+];
+
+/* Belief questions, one per criterion. Answer index: 0 = favours YES, 1 = about the same, 2 = favours NO, 3 = I don't know (default, keeps the starting scores).
+   set = {yes,no} replaces that criterion's scores in an ADJUSTED COPY; SCORES itself is never changed. */
+function bo(l0,s0,l2,s2){ return [{label:l0,set:{yes:s0[0],no:s0[1]}},{label:"About the same",set:{yes:3,no:3}},{label:l2,set:{yes:s2[0],no:s2[1]}},{label:"I don't know",set:null}]; }
+var BELIEFS = [
+  {crit:"cost", q:"Over 20 years, thinking about which cost estimates you trust and which you do not, which route do you think costs the association less from its own cash, not counting a permanent fix?",
+   opts:bo("The permit route costs less",[4,3],"The ditch route costs less",[3,4])},
+  {crit:"bill", q:"Which route do you think is more likely to leave the association facing claims larger than it could pay, not counting the cost of a permanent fix?",
+   opts:bo("The ditch route is more likely",[5,3],"The permit route is more likely",[3,4])},
+  {crit:"promise", q:"Several key terms (who owns the structures, whether insurance covers the indemnity, whether a bond is required) are not yet confirmed in writing by the party that would be bound. Taking that into account, which route do you think leaves the association with the larger written promise with no stated upper limit?",
+   opts:bo("The ditch route",[4,3],"The permit route",[3,5])},
+  {crit:"change", q:"Setting aside whether federal money would be offered again, which route do you think leaves the association more able to change course on its own terms?",
+   opts:bo("The permit route leaves more room",[4,3],"The ditch route leaves more room",[3,5])},
+  {crit:"water", q:"Which route do you think better protects the cabins exposed to the creek from flooding and high groundwater?",
+   opts:bo("The permit route",[5,3],"The ditch route",[3,4])},
+  {crit:"access", q:"Which route do you think more reliably keeps vehicle access to the cabins exposed to the creek?",
+   opts:bo("The permit route",[5,3],"The ditch route",[3,4])},
+  {crit:"shore", q:"Which route do you think leaves the creek, the lake shore and the boat launch in better condition?",
+   opts:bo("The permit route",[4,3],"The ditch route",[3,4])},
+  {crit:"regulator", q:"Which route do you think leaves the channel on a more secure approval for the next 20 years?",
+   opts:bo("The permit route",[4,3],"The ditch route",[3,4])},
+  {crit:"fix", q:"If a permanent fix is ever needed, which route is more likely to leave its cost with the association?",
+   opts:bo("The ditch route is more likely",[5,3],"The permit route is more likely",[3,4])}
+];
+var DK = 3;
+
+/* Risk-appetite questions. They never touch scores or weights; they only select a sentence. qs = Q&A question indexes to highlight. */
+var RISK = [
+  {q:"Which would you rather avoid?", opts:[
+    {label:"A small chance of one very large bill", text:"You would rather avoid a small chance of a very large bill. The criteria on the chance of an unpayable bill and the size of the promise are where that lives, and the insurance question below is the one to listen for.", qs:[0]},
+    {label:"No strong preference", text:"You have no strong preference between a rare large bill and a steady run of moderate ones, so nothing extra is added here.", qs:[]},
+    {label:"A likely stream of moderate bills", text:"You would rather avoid a likely stream of moderate costs. That is the expected total cost criterion; listen for what the association could be asked to cover, in the insurance and ownership questions below.", qs:[0,1]}]},
+  {q:"Which would you rather avoid?", opts:[
+    {label:"Being bound to a long commitment that is hard to leave", text:"You would rather avoid a binding long commitment. In this guide that preference lives in the ability to change course criterion. The question about revisiting a no matters most to you.", qs:[3]},
+    {label:"No strong preference", text:"You have no strong preference between a long commitment and losing a one-time offer, so nothing extra is added here.", qs:[]},
+    {label:"Losing a one-time offer that may not come back", text:"You would rather avoid losing a one-time offer. The question about whether the project could return after a no matters most to you: a confirmed lapse would firm up yes.", qs:[3]}]},
+  {q:"When the evidence is uncertain, which sits closer to you?", opts:[
+    {label:"Act now on the best current estimate, even if the benefit is uncertain", text:"You lean toward acting under uncertainty. The criterion on protecting the exposed cabins from water is where that lives, and the question about what the project changes for the cabins that reported damage matters most to you.", qs:[2]},
+    {label:"No strong preference", text:"You have no strong preference on acting versus waiting, so nothing extra is added here.", qs:[]},
+    {label:"Wait for firmer evidence, even if that means living with the current situation", text:"You lean toward waiting for firmer evidence. The written confirmations in the insurance and ownership questions below matter most to you; listen for whether they are answered.", qs:[0,1]}]}
+];
+
+/* Questions for the Q&A. */
+var QA = [
+  {q:"Has an insurer confirmed in writing that cover answers the permit's promise to cover the federal agency's losses?",
+   yes:"An insurer or broker states that a policy answers the promise.",
+   no:"There is no cover for that promise under YES, while cover for claims under NO is confirmed."},
+  {q:"Will the federal agency confirm in writing who owns the structures on its land, and whether the association can be required to remove them?",
+   yes:"The agency states that it owns them and will not require removal, without conditions.",
+   no:"The agency says the association owns them or must remove them."},
+  {q:"Does the project reduce flood risk at the cabins that have reported damage, and what does it change for the groundwater?",
+   yes:"Flood risk is materially reduced, even if groundwater persists.",
+   no:"The designer says flood risk at those cabins is not reduced."},
+  {q:"If members vote NO, can the project return later with the federal money still available? Who says so in writing?",
+   yes:"The money is confirmed to lapse, or its availability cannot be confirmed.",
+   no:"There is written confirmation that the offer stays available."}
+];
+var QA_FOR = {cost:0, bill:0, promise:0, change:3, water:2, access:2, shore:2, regulator:1, fix:1};
+
+/* ---------------------------------------------------------------
+   WEIGHT FORMULA
+   Each pairing is zero-sum. Answer v moves criterion a by +v/2 and
+   criterion b by -v/2 (strongly = 1, somewhat = 0.5, equal = 0).
+   raw(c)    = BASE + sum of its movements over all pairings it is in
+   weight(c) = 100 * raw(c) / sum(raw)
+   Every pairing adds zero in total, so sum(raw) = 9 * BASE = 36 and
+   weights always add to 100. All-equal answers give 100/9 each.
+   Totals: YES = sum(weight/100 * yesScore), NO likewise. Too close
+   when |YES-NO| / max(YES,NO) <= 5%.
+   --------------------------------------------------------------- */
+function weights(answers){
+  var raw = {}, i, c;
+  for (i=0;i<CRITERIA.length;i++) raw[CRITERIA[i]] = BASE;
+  for (i=0;i<PAIRINGS.length;i++){
+    var v = answers[i] || 0;
+    raw[PAIRINGS[i].a] += v/2;
+    raw[PAIRINGS[i].b] -= v/2;
+  }
+  var sum = 0, w = {};
+  for (c in raw) sum += raw[c];
+  for (c in raw) w[c] = 100*raw[c]/sum;
+  return w;
+}
+function roundedWeights(w){ /* largest-remainder rounding to whole numbers summing to 100 */
+  var out = {}, used = 0, rem = [], i, c;
+  for (i=0;i<CRITERIA.length;i++){ c=CRITERIA[i]; out[c]=Math.floor(w[c]); used+=out[c]; rem.push([w[c]-out[c],c]); }
+  rem.sort(function(x,y){return y[0]-x[0];});
+  for (i=0;i<100-used;i++) out[rem[i][1]]++;
+  return out;
+}
+function verdictOf(yes,no){
+  var gap = Math.abs(yes-no)/Math.max(yes,no);
+  if (gap <= TOO_CLOSE + 1e-12) return "close";
+  return yes>no ? "yes" : "no";
+}
+/* Adjusted copy of the score table. beliefs[i] in 0..3 (3 or missing = I don't know, no change). Never mutates SCORES. */
+function adjusted(beliefs){
+  var out = {}, moved = [], i, c;
+  for (i=0;i<CRITERIA.length;i++){ c=CRITERIA[i]; out[c] = {yes:SCORES[c].yes, no:SCORES[c].no}; }
+  for (i=0;i<BELIEFS.length;i++){
+    var k = beliefs && beliefs[i]!==undefined ? beliefs[i] : DK;
+    var o = BELIEFS[i].opts[k];
+    if (o.set){
+      c = BELIEFS[i].crit;
+      if (o.set.yes!==SCORES[c].yes || o.set.no!==SCORES[c].no){
+        out[c] = {yes:o.set.yes, no:o.set.no};
+        moved.push({c:c, base:SCORES[c], now:out[c], because:"on "+SCORES[c].name+", you chose '"+o.label+"'"});
+      }
+    }
+  }
+  return {scores:out, moved:moved};
+}
+/* beliefs omitted or all 3 = evidence-only (starting) scores. */
+function evaluate(answers, beliefs){
+  var w = weights(answers), sc = adjusted(beliefs), yes=0, no=0, contrib = [], i, c;
+  for (i=0;i<CRITERIA.length;i++){
+    c = CRITERIA[i];
+    yes += w[c]/100*sc.scores[c].yes;
+    no  += w[c]/100*sc.scores[c].no;
+    contrib.push({c:c, d:w[c]/100*(sc.scores[c].yes-sc.scores[c].no)});
+  }
+  return {w:w, yes:yes, no:no, gap:Math.abs(yes-no)/Math.max(yes,no), verdict:verdictOf(yes,no), contrib:contrib, scores:sc.scores, moved:sc.moved};
+}
+function normBel(beliefs){ var b=[], z; for (z=0; z<BELIEFS.length; z++) b.push(beliefs && beliefs[z]!==undefined ? beliefs[z] : DK); return b; }
+/* Smallest single change (one pairing answer or one belief answer) that changes the verdict.
+   Steps: distance along the pairing scale; a belief change is measured in score points moved (so 'about the same' or 'I don't know' beats the opposite answer when both flip). Pairings before beliefs, earlier before later on ties. */
+function flipOf(answers, beliefs){
+  var bel = normBel(beliefs), base = evaluate(answers, bel).verdict, best = null, i, v;
+  for (i=0;i<PAIRINGS.length;i++){
+    var cur = answers[i] || 0;
+    for (v=-2; v<=2; v++){
+      if (v===cur) continue;
+      var t = answers.slice(); t[i] = v;
+      var r = evaluate(t, bel).verdict;
+      if (r!==base){
+        var steps = Math.abs(v-cur);
+        if (!best || steps<best.steps) best = {kind:"pairing", i:i, v:v, steps:steps, verdict:r};
+      }
+    }
+  }
+  var cur = adjusted(bel).scores;
+  for (i=0;i<BELIEFS.length;i++){
+    var cc = BELIEFS[i].crit;
+    for (v=0; v<=3; v++){
+      if (v===bel[i]) continue;
+      var tb = bel.slice(); tb[i] = v;
+      var rb = evaluate(answers, tb);
+      if (rb.verdict===base) continue;
+      /* size of the move = points the criterion's two scores change by, relative to your current scores */
+      var ns = rb.scores[cc], mag = Math.abs(ns.yes-cur[cc].yes)+Math.abs(ns.no-cur[cc].no);
+      if (mag<1) mag = 1;
+      if (!best || mag<best.steps) best = {kind:"belief", i:i, v:v, steps:mag, verdict:rb.verdict};
+    }
+  }
+  return best;
+}
+/* Where does the lean come from? Full run vs values only (your weights, starting scores) vs expectations only (equal weights, your scores). */
+function sourceOf(answers, beliefs){
+  var eq = []; for (var i=0;i<PAIRINGS.length;i++) eq.push(0);
+  var full = evaluate(answers, beliefs), vals = evaluate(answers, null), bels = evaluate(eq, beliefs);
+  var f = full.verdict, text, kind;
+  var mixed = vals.verdict!==bels.verdict && vals.verdict!=="close" && bels.verdict!=="close";
+  if (!full.moved.length){ kind="values"; text = "You did not move any scores, so your result comes only from what you value."; }
+  else if (vals.verdict===f && bels.verdict!==f){ kind="values"; text = "Your result comes mainly from what you value: your weights alone, on the starting scores, give the same result, while your expectations alone, with equal weights, do not."; }
+  else if (bels.verdict===f && vals.verdict!==f){ kind="beliefs"; text = "Your result comes mainly from what you expect: your expectations alone, with equal weights, give the same result, while your weights alone, on the starting scores, do not."; }
+  else if (bels.verdict===f && vals.verdict===f){ kind="both"; text = "What you value and what you expect each point the same way, so the result does not depend on one of them."; }
+  else { kind="combination"; text = "Your result comes from the combination: neither your weights alone nor your expectations alone give it."; }
+  return {text:text, kind:kind, mixed:mixed, vals:vals.verdict, bels:bels.verdict};
+}
+var UNTOUCHED_SOURCE = "You gave no preferences or expectations, so this is not your conclusion: it reflects only the starting scores, which come from points the advocates agreed on or conceded.";
+var DK_LINE = "If you leave every expectation at 'I don't know', no combination of preferences can produce lean NO; only your expectations can.";
+function allUnknown(beliefs){ return normBel(beliefs).every(function(x){ return x===DK; }); }
+function isUntouched(answers, beliefs){
+  for (var i=0;i<PAIRINGS.length;i++) if (answers[i]) return false;
+  return allUnknown(beliefs);
+}
+function untouchedHeading(verdict){
+  return "With no preferences or expectations entered, the starting scores "+({yes:"lean YES",no:"lean NO",close:"are too close to call"}[verdict])+".";
+}
+var VoteGuide = {isUntouched:isUntouched, allUnknown:allUnknown, untouchedHeading:untouchedHeading, UNTOUCHED_SOURCE:UNTOUCHED_SOURCE, DK_LINE:DK_LINE, SCORES:SCORES, CRITERIA:CRITERIA, PAIRINGS:PAIRINGS, RISK:RISK, BELIEFS:BELIEFS, QA:QA, DK:DK, weights:weights, roundedWeights:roundedWeights, evaluate:evaluate, adjusted:adjusted, sourceOf:sourceOf, flipOf:flipOf, verdictOf:verdictOf};
+
+/* ------------------------- UI ------------------------- */
+if (typeof document !== "undefined") (function(){
+  var app = document.getElementById("app");
+  var N = PAIRINGS.length, B = BELIEFS.length, R = RISK.length, TOTAL = N + B + R + 1;
+  var answers = [], beliefs = [], risk = [], step = 0, flips = [], bflips = [];
+  function resetBeliefs(){ beliefs = []; for (var i=0;i<B;i++) beliefs.push(DK); }
+  function reshuffle(){ flips = PAIRINGS.map(function(){ return Math.random()<0.5; }); bflips = BELIEFS.map(function(){ return Math.random()<0.5; }); }
+  resetBeliefs(); reshuffle();
+
+  function h(tag, attrs, kids){
+    var e = document.createElement(tag), k;
+    if (attrs) for (k in attrs){
+      if (k==="text") e.textContent = attrs[k];
+      else if (k==="on") for (var ev in attrs.on) e.addEventListener(ev, attrs.on[ev]);
+      else e.setAttribute(k, attrs[k]);
+    }
+    (kids||[]).forEach(function(c){ if (c!=null) e.appendChild(typeof c==="string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function pct(x){ return (Math.round(x*10)/10).toFixed(1); }
+  function names(list){ return list.map(function(c){ return SCORES[c].name; }).join("; "); }
+
+  function frame(title, body, canNext, nextLabel){
+    app.textContent = "";
+    app.appendChild(h("p",{class:"mut", text:"Step "+(step+1)+" of "+TOTAL}));
+    app.appendChild(h("progress", {max:TOTAL, value:step+1, "aria-label":"Progress"}));
+    var hd = h("h2",{tabindex:"-1", text:title});
+    app.appendChild(hd);
+    body.forEach(function(b){ app.appendChild(b); });
+    var row = h("div",{class:"row"});
+    var back = h("button",{type:"button", text:"Back", on:{click:function(){ step--; render(); }}});
+    if (step===0) back.disabled = true;
+    row.appendChild(back);
+    if (nextLabel){
+      var nx = h("button",{type:"button", class:"primary", text:nextLabel, on:{click:function(){ step++; render(); }}});
+      if (!canNext) nx.disabled = true;
+      row.appendChild(nx);
+    }
+    row.appendChild(h("button",{type:"button", text:"Start over", on:{click:startOver}}));
+    app.appendChild(row);
+    hd.focus();
+  }
+  function startOver(){ answers=[]; resetBeliefs(); risk=[]; step=0; reshuffle(); render(); }
+
+  function radios(name, items, current, onPick, legend){
+    var fs = h("fieldset");
+    fs.appendChild(h("legend",{text:legend}));
+    items.forEach(function(it){
+      if (it.sep) fs.appendChild(h("hr",{class:"sep"}));
+      var inp = h("input",{type:"radio", name:name, value:String(it.value)});
+      if (current===it.value) inp.checked = true;
+      inp.addEventListener("change", function(){ onPick(it.value); });
+      var lab = h("label",{class:"opt"+(it.cls?" "+it.cls:"")},[inp, h("span",{},[it.label, it.note ? h("span",{class:"note", text:" "+it.note}) : null])]);
+      fs.appendChild(lab);
+    });
+    return fs;
+  }
+
+  function pairingScreen(i){
+    var p = PAIRINGS[i], first = flips[i] ? p.b : p.a, second = flips[i] ? p.a : p.b;
+    var sign = flips[i] ? -1 : 1;
+    var nA = SCORES[first].name, nB = SCORES[second].name;
+    var items = [
+      {value:2*sign, label:"Strongly: "+nA}, {value:1*sign, label:"Somewhat: "+nA},
+      {value:0, label:"About equal"},
+      {value:-1*sign, label:"Somewhat: "+nB}, {value:-2*sign, label:"Strongly: "+nB}];
+    var body = [
+      h("div",{class:"side"},[h("strong",{text:nA}), h("p",{text:SCORES[first].def})]),
+      h("div",{class:"side"},[h("strong",{text:nB}), h("p",{text:SCORES[second].def})]),
+      radios("q"+i, items, answers[i], function(v){ answers[i]=v; render(true); }, "Pick one")
+    ];
+    frame("Which matters more to you?", body, answers[i]!==undefined, "Next");
+  }
+
+  function beliefScreen(j){
+    var b = BELIEFS[j], f = bflips[j];
+    var o0 = {value:0, label:b.opts[0].label}, o1 = {value:1, label:b.opts[1].label}, o2 = {value:2, label:b.opts[2].label};
+    var items = (f ? [o2,o0] : [o0,o2]).concat([o1,{value:DK, label:"I don't know", note:"(default: keeps the starting score)", cls:"dk", sep:true}]);
+    var fs = radios("b"+j, items, beliefs[j], function(v){ beliefs[j]=v; render(true); }, b.q);
+    frame("What do you believe?", [h("p",{text:"The evidence does not settle these. Your own expectation counts here."}),
+      h("p",{class:"mut", text:"Question "+(j+1)+" of "+B+". Leaving \"I don't know\" changes nothing. \"About the same\" is a real answer: it sets this criterion level. Any other answer moves one score by one point in your own copy of the scores."}), fs], true, "Next");
+  }
+
+  function riskScreen(j){
+    var r = RISK[j];
+    var items = r.opts.map(function(o,k){ return {value:k, label:o.label}; });
+    var fs = radios("r"+j, items, risk[j], function(v){ risk[j]=v; render(true); }, "Your answer only adds a note to the result. It does not change any score or weight.");
+    frame(r.q, [fs], risk[j]!==undefined, step===N+B+R-1 ? "See result" : "Next");
+  }
+
+  function resultScreen(){
+    var res = evaluate(answers, beliefs), w = res.w, rw = roundedWeights(w), base = evaluate(answers, null), src = sourceOf(answers, beliefs);
+    var flip = flipOf(answers, beliefs), VN = {yes:"lean YES",no:"lean NO",close:"too close to call"};
+    var kids = [];
+    var untouched = isUntouched(answers, beliefs), noBel = allUnknown(beliefs);
+    var vt = untouched ? untouchedHeading(res.verdict) : {yes:"Your answers lean YES", no:"Your answers lean NO", close:"Your answers are too close to call"}[res.verdict];
+    var level = CRITERIA.filter(function(c){ return SCORES[c].yes===SCORES[c].no; });
+    var sepNow = CRITERIA.filter(function(c){ return res.scores[c].yes!==res.scores[c].no; });
+    var nY = CRITERIA.filter(function(c){return SCORES[c].yes>SCORES[c].no;}).length, nN = CRITERIA.filter(function(c){return SCORES[c].no>SCORES[c].yes;}).length;
+    var words = ["zero","one","two","three","four","five","six","seven","eight","nine"];
+    kids.push(h("div",{class:"card"},[
+      h("p",{class:"verdict", text:vt}),
+      h("p",{class:"mut", text:"Starting scores: "+words[nY]+" criteria lean YES, "+words[nN]+" lean NO, "+words[level.length]+" are level. These come from points that advocates for each side agreed on or conceded. Your expectations can move any of them."}),
+      noBel ? h("p",{text:DK_LINE}) : null,
+      h("p",{text:"Weighted totals: YES "+res.yes.toFixed(2)+", NO "+res.no.toFixed(2)+" (gap "+pct(res.gap*100)+"% of the larger total; under 5% counts as too close)."+(untouched ? "" : " This is a lean from your own weights and expectations, not a recommendation, and the decision is yours.")}),
+      res.moved.length
+        ? h("p",{text:"With your expectations, these criteria separate the votes: "+names(sepNow)+"."})
+        : h("p",{text:"These criteria start level, so they cannot tip your result on their own: "+names(level)+"."}),
+      untouched ? null : h("p",{text:"On the evidence-only scores your answers would be: "+VN[base.verdict]+" (YES "+base.yes.toFixed(2)+", NO "+base.no.toFixed(2)+")."}),
+      (!untouched && src.mixed) ? h("p",{text:"What you value points toward "+VN[src.vals].replace("lean ","")+" while what you expect points toward "+VN[src.bels].replace("lean ","")+"."}) : null,
+      h("p",{text: untouched ? UNTOUCHED_SOURCE : src.text}),
+      untouched ? h("div",{class:"row"},[h("button",{type:"button", class:"primary", text:"Go back and answer", on:{click:function(){ step=0; render(); }}})]) : null
+    ]));
+    var mv = h("div",{class:"card"},[h("h3",{text:"Scores you moved"})]);
+    if (res.moved.length){
+      var ml = h("ul");
+      res.moved.forEach(function(m){ ml.appendChild(h("li",{text:SCORES[m.c].name+": base "+m.base.yes+"/"+m.base.no+" -> yours "+m.now.yes+"/"+m.now.no+", because, "+m.because+"."})); });
+      mv.appendChild(ml); mv.appendChild(h("p",{class:"mut", text:"Scores are shown as YES/NO."}));
+    } else mv.appendChild(h("p",{text:"None. You left every expectation at \"I don't know\", so the starting scores were used."}));
+    kids.push(mv);
+
+    var bars = h("ul",{class:"bars"});
+    CRITERIA.forEach(function(c){
+      var tied = res.scores[c].yes===res.scores[c].no, wasMoved = res.moved.some(function(m){return m.c===c;});
+      bars.appendChild(h("li",{},[
+        h("div",{class:"bl"},[h("span",{text:SCORES[c].name}), h("span",{text:rw[c]+"%"})]),
+        h("div",{class:"track", role:"img", "aria-label":SCORES[c].name+" weight "+rw[c]+" percent"},[h("div",{class:"fill"+(tied?" tied":""), style:"width:"+Math.max(0,w[c])+"%"})]),
+        h("div",{class:"tag", text: tied ? "Scored level: your weight here dilutes the others but cannot tip the result on its own." : (wasMoved ? "Can tip the result; you moved this score." : "Can tip the result.")})
+      ]));
+    });
+    kids.push(h("div",{class:"card"},[h("h3",{text:"Your weights"}), bars]));
+
+    var drivers = res.contrib.filter(function(x){return Math.abs(x.d)>1e-9;}).sort(function(a,b){return Math.abs(b.d)-Math.abs(a.d);}).slice(0,2);
+    var dl = h("ul");
+    drivers.forEach(function(x){
+      dl.appendChild(h("li",{text:SCORES[x.c].name+" ("+rw[x.c]+"% weight, scores "+res.scores[x.c].yes+"/"+res.scores[x.c].no+") pulls toward "+(x.d>0?"YES":"NO")+"."}));
+    });
+    if (!drivers.length) dl.appendChild(h("li",{text:"No criterion separates the votes with your scores."}));
+    kids.push(h("div",{class:"card"},[h("h3",{text:"What drove this"}),
+      h("p",{text:"The two criteria that moved the totals most:"}), dl]));
+
+    var fl;
+    if (flip && flip.kind==="pairing"){
+      var p = PAIRINGS[flip.i], v = flip.v;
+      var pick = v===0 ? "About equal" : (v>0 ? SCORES[p.a].name : SCORES[p.b].name);
+      var strength = v===0 ? "" : (Math.abs(v)===2 ? "Strongly: " : "Somewhat: ");
+      var cur = answers[flip.i]||0;
+      var curTxt = cur===0 ? "about equal" : ((Math.abs(cur)===2?"strongly ":"somewhat ")+(cur>0?SCORES[p.a].name:SCORES[p.b].name));
+      fl = "Changing only your answer on \""+SCORES[p.a].name+"\" versus \""+SCORES[p.b].name+"\" (from "+curTxt+" to \""+strength+pick+"\") would make your answers "+VN[flip.verdict]+".";
+    } else if (flip){
+      var bq = BELIEFS[flip.i];
+      fl = "Changing only your answer to \""+bq.q+"\" (from \""+bq.opts[beliefs[flip.i]].label+"\" to \""+bq.opts[flip.v].label+"\") would make your answers "+VN[flip.verdict]+".";
+    } else fl = "No single change to one answer, on the values questions or the expectations, would change this result.";
+    kids.push(h("div",{class:"card"},[h("h3",{text:"What would flip it"}), h("p",{text:fl})]));
+
+    var sc = h("div",{class:"card"},[h("h3",{text:"The scores and why"}),
+      h("p",{class:"mut", text:"The starting scores, 1 to 5, where 5 is the best outcome on that criterion. Expand a row for what the criterion means."})]);
+    CRITERIA.forEach(function(c){
+      sc.appendChild(h("details",{},[h("summary",{text:SCORES[c].name+": starting YES "+SCORES[c].yes+" / NO "+SCORES[c].no+(res.moved.some(function(m){return m.c===c;}) ? " (yours "+res.scores[c].yes+"/"+res.scores[c].no+")" : "")}), h("p",{text:SCORES[c].def})]));
+    });
+    kids.push(sc);
+
+    var notes = h("div",{class:"card"},[h("h3",{text:"Your risk preferences"}),
+      h("p",{class:"mut", text:"These added a note only; they did not change any score or weight."})]);
+    var topQ = {};
+    RISK.forEach(function(r,j){
+      var o = risk[j]===undefined ? r.opts[1] : r.opts[risk[j]];
+      notes.appendChild(h("p",{text:o.text}));
+      o.qs.forEach(function(k){ topQ[k] = true; });
+    });
+    kids.push(notes);
+
+    var diffTop = drivers[0];
+    var key = diffTop ? QA_FOR[diffTop.c] : -1;
+    var qa = h("div",{class:"card"},[h("h3",{text:"Before you settle, listen for:"})]);
+    QA.forEach(function(x,k){
+      var star = (k===key || topQ[k]);
+      qa.appendChild(h("div",{class:"side"},[
+        h("p",{},[h("strong",{text:x.q})]),
+        star ? h("p",{class:"tag", text:"Matters most given your answers."}) : null,
+        h("p",{text:"Would firm up YES: "+x.yes}),
+        h("p",{text:"Would move toward NO: "+x.no})
+      ]));
+    });
+    qa.appendChild(h("p",{class:"mut", text:"A vague promise to confirm later, with no named person and no date before signing, is not an answer."}));
+    kids.push(qa);
+
+    kids.push(h("div",{class:"card"},[h("h3",{text:"How this works"}),
+      h("details",{},[h("summary",{text:"Show the method"}),
+        h("p",{text:"Starting scores: a criterion gives the favoured vote a 4 and the other a 3 only where the two advocates scored it in the same direction, or one scored it and the other conceded it in their own list of weakest points, whatever the size of their margins. Anything only one advocate raised, with no concession from the other, starts level at 3 and 3."}),
+        h("p",{text:"Each pairing is zero-sum. Strongly preferring one side moves its weight up by 1 and the other down by 1; somewhat moves it by half; equal moves neither. A criterion's raw weight is 4 plus its total movement across the pairings it appears in. Weight = 100 x raw weight / total raw weight, so the nine weights always add to 100 and all-equal answers give each about 11.1."}),
+        h("p",{text:"Your expectation questions work on a copy of the score table. Each answer other than \"I don't know\" can move one criterion's scores by one point, for your result only; the starting scores are never changed. \"I don't know\" keeps the starting score."}),
+        h("p",{text:"Each vote's total is the sum of weight x score over the nine criteria, using your adjusted scores. If the two totals are within 5% of each other (gap divided by the larger total), the result is too close to call."}),
+        h("p",{text:"The scores are judgments a reasonable person could set differently. They are kept in one object at the top of this page and can be edited there."}),
+        h("p",{text:DK_LINE}),
+        h("p",{text:"The starting scores lean YES: four criteria lean YES and two lean NO. Even with expectations sampled at random, the scores lean YES more often than NO: about 4 in 10 random sets of expectations lean YES and about 2 in 10 lean NO (equal weights, 5% rule)."}),
+        h("p",{text:"Nothing is stored or sent: answers live only in this page until you close or reload it."})])]));
+
+    app.textContent = "";
+    app.appendChild(h("p",{class:"mut", text:"Step "+TOTAL+" of "+TOTAL}));
+    app.appendChild(h("progress",{max:TOTAL, value:TOTAL, "aria-label":"Progress"}));
+    var hd = h("h2",{tabindex:"-1", text:"Result"});
+    app.appendChild(hd);
+    kids.forEach(function(k){ app.appendChild(k); });
+    app.appendChild(h("div",{class:"row"},[
+      h("button",{type:"button", text:"Back", on:{click:function(){ step--; render(); }}}),
+      h("button",{type:"button", text:"Start over", on:{click:startOver}})]));
+    hd.focus();
+  }
+
+  function render(stay){
+    var active = stay ? document.activeElement : null;
+    var name = active && active.name, val = active && active.value;
+    if (step<N) pairingScreen(step);
+    else if (step<N+B) beliefScreen(step-N);
+    else if (step<N+B+R) riskScreen(step-N-B);
+    else resultScreen();
+    if (stay && name){
+      var el = app.querySelector('input[name="'+name+'"][value="'+val+'"]');
+      if (el) el.focus();
+    }
+  }
+  render();
+})();
+</script>
+</body>
+</html>
